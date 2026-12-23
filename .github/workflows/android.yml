@@ -1,0 +1,27 @@
+name: Android APK
+on: [push, workflow_dispatch]
+permissions: { contents: read }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EXPO_NO_TELEMETRY: 1
+      EXPO_PUBLIC_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+      EXPO_PUBLIC_MICROSOFT_CLIENT_ID: ${{ vars.MICROSOFT_CLIENT_ID }}
+      EXPO_PUBLIC_AI_URL: ${{ vars.AI_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - run: npm ci
+      - run: npm run check
+      - run: npx expo prebuild --platform android --no-install
+      # Release mode puts the JavaScript inside the APK, so it runs without a computer. It is signed with the test key.
+      - run: ./gradlew :app:assembleRelease --no-daemon -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+        working-directory: android
+      - run: mv android/app/build/outputs/apk/release/app-release.apk spendsync-test.apk && sha256sum spendsync-test.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: spendsync-test-apk, path: spendsync-test.apk }
